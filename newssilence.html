@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>篇章口說評測系統 Pro | 英文朗讀與發音診斷</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            coolbg: '#F6F5F0',
+            coolbrand: {
+              50: '#F3F1FF',
+              100: '#E5E1FF',
+              200: '#CFC7FF',
+              500: '#7C69EF',
+              600: '#6C5CE7',
+              700: '#5848C2',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    }
+
+    /* 錄音呼吸燈動畫 */
+    @keyframes mic-ripple {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.65); }
+      70% { transform: scale(1.05); box-shadow: 0 0 0 18px rgba(225, 29, 72, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+    }
+    .mic-recording {
+      animation: mic-ripple 1.4s infinite;
+    }
+
+    /* 單字點擊發音高亮波紋 */
+    @keyframes word-pop {
+      0% { transform: scale(1); background-color: rgba(108, 92, 231, 0.28); }
+      50% { transform: scale(1.08); background-color: rgba(108, 92, 231, 0.42); }
+      100% { transform: scale(1); background-color: transparent; }
+    }
+    .word-speaking-pop {
+      animation: word-pop 0.55s ease-out;
+      border-radius: 0.375rem;
+    }
+
+    /* 閱讀文字大小級距 */
+    .reader-sm { font-size: 0.95rem; line-height: 1.85; }
+    .reader-md { font-size: 1.125rem; line-height: 2.0; }
+    .reader-lg { font-size: 1.35rem; line-height: 2.15; }
+    .reader-xl { font-size: 1.6rem; line-height: 2.3; }
+
+    /* 可點擊單字樣式 */
+    .clickable-word {
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 0 2px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .clickable-word:hover {
+      background-color: rgba(108, 92, 231, 0.14);
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-underline-offset: 4px;
+    }
+    .dark .clickable-word:hover {
+      background-color: rgba(167, 139, 250, 0.22);
+    }
+  </style>
+</head>
+<body class="bg-coolbg dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300">
+
+  <!-- ===================================================================== -->
+  <!-- 頂部導覽列：品牌標題、學生登入資訊、操作說明、教師更換文章按鈕            -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-stone-200 dark:border-slate-800 shadow-xs">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- 左側品牌標誌 -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-coolbrand-600 to-indigo-600 text-white flex items-center justify-center shadow-md">
+          <i data-lucide="mic" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-black text-slate-800 dark:text-white text-base sm:text-xl tracking-tight">篇章口說評測系統</h1>
+            <span class="px-2 py-0.5 rounded-md bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-extrabold">PRO</span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">逐句暫停示範・點擊單字發音・藍紅字即時診斷</p>
+        </div>
+      </div>
+
+      <!-- 右側學生資訊與功能按鈕 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 學生身份膠囊 -->
+        <button onclick="openStudentModal()" class="flex items-center gap-2 bg-stone-100 dark:bg-slate-800 hover:bg-coolbrand-50 dark:hover:bg-slate-700 px-3 py-2 rounded-xl border border-stone-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="user-check" class="w-4 h-4 text-coolbrand-600 dark:text-coolbrand-200"></i>
+          <span id="headerStudentLabel">未登入學生</span>
+          <span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 text-coolbrand-600 dark:text-coolbrand-200 text-[10px] border border-stone-200 dark:border-slate-600">切換學生</span>
+        </button>
+
+        <!-- 操作說明 -->
+        <button onclick="openModal('guideModal')" class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">操作說明</span>
+        </button>
+
+        <!-- 教師更換文章 -->
+        <button onclick="openTeacherModal()" class="px-3 py-2 rounded-xl bg-coolbrand-50 dark:bg-slate-800 hover:bg-coolbrand-100 dark:hover:bg-slate-700 border border-coolbrand-200 dark:border-slate-700 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="file-edit" class="w-4 h-4"></i>
+          <span>更換文章</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 全域 Toast 提示訊息 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+      <i data-lucide="sparkles" class="w-4 h-4 text-coolbrand-200 shrink-0"></i>
+      <span id="toastText">提示訊息</span>
+    </div>
+  </div>
+
+  <!-- 主內容容器 -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- 區塊 1：文章閱讀區與強化語音控制（逐句暫停/繼續、單字點擊發音、設定）      -->
+    <!-- ===================================================================== -->
+    <section class="bg-white dark:bg-slate-900 rounded-3xl shadow-md border border-stone-200/90 dark:border-slate-800 overflow-hidden transition-colors duration-300">
+      <!-- 頂部語音與閱讀控制工具列 -->
+      <div class="bg-coolbrand-50/90 dark:bg-slate-800/90 px-4 sm:px-6 py-3.5 border-b border-coolbrand-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2.5">
+        <!-- 左側語音播放控制群 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 示範朗讀 / 暫停 / 繼續 -->
+          <button id="ttsPlayPauseBtn" onclick="togglePlayPauseSpeech()" class="px-3.5 py-2 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5">
+            <i id="ttsPlayPauseIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+            <span id="ttsPlayPauseText">示範朗讀</span>
+          </button>
+
+          <!-- 從頭重播 -->
+          <button onclick="restartSpeech()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-700 hover:bg-stone-100 dark:hover:bg-slate-600 border border-stone-200 dark:border-slate-600 text-slate-700 dark:text-slate-100 text-xs sm:text-sm font-bold transition flex items-center gap-1.5" title="從第一句重新朗讀">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>從頭重播</span>
+          </button>
+
+          <!-- 語速切換 -->
+          <div class="flex items-center bg-white dark:bg-slate-700 rounded-xl border border-stone-200 dark:border-slate-600 p-0.5 text-xs font-bold">
+            <button onclick="setSpeechRate(0.75)" class="rate-btn px-2 py-1.5 rounded-lg transition text-slate-600 dark:text-slate-300" data-rate="0.75">0.75x</button>
+            <button onclick="setSpeechRate(1.0)" class="rate-btn px-2 py-1.5 rounded-lg transition bg-coolbrand-600 text-white" data-rate="1.0">1.0x</button>
+          </div>
+
+          <!-- 進入全螢幕閱讀 -->
+          <button onclick="enterFullscreenMode()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5">
+            <i data-lucide="maximize-2" class="w-4 h-4"></i>
+            <span>進入全螢幕閱讀分段翻譯及聆聽發音</span>
+          </button>
+        </div>
+
+        <!-- 右側「設定」彈出選單 -->
+        <div class="relative">
+          <button onclick="toggleSettingsMenu()" class="px-3.5 py-2 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+            <span>設定</span>
+          </button>
+
+          <div id="settingsMenu" class="hidden absolute right-0 mt-2 w-72 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-stone-200 dark:border-slate-700 p-4 z-30 space-y-4">
+            <div class="flex items-center justify-between border-b border-stone-100 dark:border-slate-700 pb-2">
+              <span class="text-xs font-black text-slate-700 dark:text-slate-200">閱讀與顯示設定</span>
+              <button onclick="toggleSettingsMenu()" class="text-slate-400 hover:text-slate-600">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- 文字大小 -->
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-slate-500 dark:text-slate-400 block">文字大小</label>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="setReaderSize('sm')" class="size-btn py-1.5 rounded-lg border border-stone-200 dark:border-slate-600 text-xs font-bold" data-size="sm">小</button>
+                <button onclick="setReaderSize('md')" class="size-btn py-1.5 rounded-lg border text-xs font-bold bg-coolbrand-600 text-white border-coolbrand-600" data-size="md">中</button>
+                <button onclick="setReaderSize('lg')" class="size-btn py-1.5 rounded-lg border border-stone-200 dark:border-slate-600 text-xs font-bold" data-size="lg">大</button>
+                <button onclick="setReaderSize('xl')" class="size-btn py-1.5 rounded-lg border border-stone-200 dark:border-slate-600 text-xs font-bold" data-size="xl">特大</button>
+              </div>
+            </div>
+
+            <!-- 顯示/隱藏中文翻譯 -->
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-200">顯示中文翻譯</span>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="translationSwitch" class="sr-only peer" onchange="toggleTranslations(this.checked)">
+                <div class="w-10 h-5 bg-stone-300 dark:bg-slate-600 rounded-full peer peer-checked:bg-coolbrand-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+              </label>
+            </div>
+
+            <!-- 亮色/暗色模式 -->
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-200">亮色 / 暗色模式</span>
+              <button onclick="toggleDarkMode()" class="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-slate-700 text-xs font-bold text-slate-700 dark:text-amber-300 flex items-center gap-1.5">
+                <i id="themeIcon" data-lucide="moon" class="w-3.5 h-3.5"></i>
+                <span id="themeText">切換暗色</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 文章標題與操作提示橫幅 -->
+      <div class="p-6 sm:p-8 space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 dark:border-slate-800 pb-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-coolbrand-600 dark:text-coolbrand-200 uppercase tracking-wider">Reading Passage</span>
+              <span id="sentenceProgressBadge" class="hidden px-2.5 py-0.5 rounded-full bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-bold">
+                第 1 / 1 句
+              </span>
+            </div>
+            <h2 id="passageTitle" class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">
+              Bali's Day of Silence (Nyepi)
+            </h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800 font-bold flex items-center gap-1.5">
+              <i data-lucide="pointer" class="w-3.5 h-3.5"></i>
+              點擊任意單字可單獨聽發音
+            </span>
+            <span id="passageStatsBadge" class="px-3 py-1.5 rounded-full bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
+              共 215 字
+            </span>
+          </div>
+        </div>
+
+        <!-- 逐段逐句文章容器 -->
+        <div id="passageContainer" class="space-y-6 reader-md">
+          <!-- 由 JS 動態渲染段落、可點擊單字與單句控制鈕 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 區塊 2：開口朗讀、即時音量波形與錄音檔回放                              -->
+    <!-- ===================================================================== -->
+    <section id="recorderSection" class="bg-white dark:bg-slate-900 rounded-3xl shadow-md border border-stone-200/90 dark:border-slate-800 p-6 sm:p-8 space-y-6 transition-colors duration-300">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 dark:border-slate-800 pb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-coolbrand-600 text-white text-sm font-black flex items-center justify-center">1</span>
+          <h3 class="text-lg font-black text-slate-800 dark:text-white">開口朗讀與錄音評測</h3>
+        </div>
+
+        <!-- 評測範圍切換（整篇 vs 單句跟讀） -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="evalScopeBadge" class="px-3 py-1 rounded-full bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-extrabold">
+            目前模式：整篇朗讀評測
+          </span>
+          <button id="resetToFullEvalBtn" onclick="setFullArticleEvalMode()" class="hidden px-3 py-1 rounded-xl bg-stone-200 dark:bg-slate-700 hover:bg-stone-300 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
+            切回整篇評測
+          </button>
+        </div>
+      </div>
+
+      <!-- 若為單句跟讀模式，顯示目標句子卡片 -->
+      <div id="singleSentenceTargetBox" class="hidden bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-2xl p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+            <i data-lucide="target" class="w-4 h-4"></i>
+            局部單句跟讀目標：
+          </span>
+          <button onclick="speakCurrentTargetSentence()" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-700 hover:bg-indigo-100 transition flex items-center gap-1">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+            聽此句示範
+          </button>
+        </div>
+        <p id="singleSentenceTargetText" class="text-base sm:text-lg font-bold text-slate-800 dark:text-white leading-relaxed"></p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <!-- 左側：大麥克風按鈕 + 即時音訊波形畫布 + 即時轉錄字幕 -->
+        <div class="lg:col-span-7 bg-coolbg/80 dark:bg-slate-800/60 rounded-2xl p-5 sm:p-6 border border-stone-200/80 dark:border-slate-700 flex flex-col justify-between space-y-4">
+          <div class="flex flex-col sm:flex-row items-center gap-5">
+            <!-- 錄音大按鈕 -->
+            <button id="recordToggleBtn" onclick="toggleRecording()"
+              class="shrink-0 w-24 h-24 rounded-full bg-coolbrand-600 hover:bg-coolbrand-700 text-white shadow-lg flex flex-col items-center justify-center transition transform active:scale-95 focus:outline-none">
+              <i id="recordBtnIcon" data-lucide="mic" class="w-8 h-8 mb-1"></i>
+              <span id="recordBtnLabel" class="text-xs font-extrabold">開始開口朗讀</span>
+            </button>
+
+            <div class="flex-1 text-center sm:text-left space-y-2 w-full">
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <h4 id="recordHeadline" class="text-base sm:text-lg font-black text-coolbrand-700 dark:text-coolbrand-200">
+                  準備好後，按下麥克風開始朗讀
+                </h4>
+                <span id="recordTimerBadge" class="hidden px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-300 text-xs font-black">
+                  ● 00:00
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                系統將同步錄製您的聲音與進行英文語音辨識。朗讀完畢請再次按下按鈕「結束並評分」。
+              </p>
+
+              <!-- 即時麥克風音量跳動條 Canvas -->
+              <div class="w-full h-10 bg-white dark:bg-slate-900 rounded-xl border border-stone-200 dark:border-slate-700 overflow-hidden flex items-center justify-center px-2">
+                <canvas id="audioWaveformCanvas" class="w-full h-8"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- 即時辨識字幕區 -->
+          <div class="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-stone-200 dark:border-slate-700 min-h-[56px]">
+            <div class="text-[11px] font-extrabold text-slate-400 mb-1 flex items-center justify-between">
+              <span>即時語音辨識字幕 (en-US)：</span>
+              <span id="liveWordCount" class="text-coolbrand-600 dark:text-coolbrand-300">0 words</span>
+            </div>
+            <p id="liveSubtitleText" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 italic leading-relaxed">
+              尚未開始錄音...
+            </p>
+          </div>
+        </div>
+
+        <!-- 右側：學生錄音檔回放、下載 & 模擬文字測試框 -->
+        <div class="lg:col-span-5 flex flex-col justify-between space-y-4">
+          <!-- 錄音檔回放卡片 -->
+          <div class="bg-stone-50 dark:bg-slate-800/70 rounded-2xl p-5 border border-stone-200 dark:border-slate-700 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-black text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                <i data-lucide="headphones" class="w-4 h-4 text-coolbrand-600"></i>
+                <span>聆聽自己的朗讀錄音檔</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <label class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-stone-200 dark:border-slate-600 text-slate-600 dark:text-slate-200 text-xs font-bold hover:bg-stone-100 transition cursor-pointer flex items-center gap-1" title="上傳音檔並啟動辨識">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>上傳音檔</span>
+                  <input type="file" accept="audio/*" class="hidden" onchange="handleUploadedAudioFile(this)" />
+                </label>
+                <a id="downloadAudioLink" href="#" download="student_reading.webm" class="hidden px-2.5 py-1 rounded-lg bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-bold hover:bg-coolbrand-200 transition flex items-center gap-1">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  下載
+                </a>
+              </div>
+            </div>
+            <audio id="playbackAudio" controls class="w-full h-10 rounded-lg"></audio>
+            <p id="playbackHint" class="text-xs text-slate-400">完成麥克風朗讀或上傳音檔後，可在此重聽發音。</p>
+          </div>
+            <audio id="playbackAudio" controls class="w-full h-10 rounded-lg"></audio>
+            <p id="playbackHint" class="text-xs text-slate-400">完成一次麥克風朗讀後，可在此重聽發音並下載音檔。</p>
+          </div>
+
+          <!-- 無麥克風 / 快速模擬比對測試面板 -->
+          <div class="bg-amber-50/70 dark:bg-amber-950/30 rounded-2xl p-4 border border-amber-200/80 dark:border-amber-800/60 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                <i data-lucide="keyboard" class="w-4 h-4"></i>
+                <span>無麥克風 / 文字模擬比對測試</span>
+              </span>
+              <button onclick="toggleSimulatorBox()" class="text-xs font-bold text-coolbrand-700 dark:text-coolbrand-300 underline">展開 / 收合</button>
+            </div>
+            <div id="simulatorBox" class="hidden space-y-2 pt-1">
+              <textarea id="simulatorInput" rows="2" placeholder="輸入或貼上英文句子，立即測試藍紅字比對與錯字練習..."
+                class="w-full p-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs outline-none focus:border-coolbrand-500"></textarea>
+              <button onclick="runSimulatedEval()" class="w-full py-2 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs font-bold transition">
+                執行模擬比對
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 區塊 3：智慧藍紅字比對結果、成績儀表與錯誤單字生成新句練習               -->
+    <!-- ===================================================================== -->
+    <section id="evaluationResultSection" class="hidden bg-white dark:bg-slate-900 rounded-3xl shadow-lg border-2 border-coolbrand-200 dark:border-coolbrand-700/60 p-6 sm:p-8 space-y-6 transition-colors duration-300">
+      <!-- 標題列與成績儀表卡片 -->
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-stone-100 dark:border-slate-800 pb-5">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-coolbrand-600 text-white text-sm font-black flex items-center justify-center">2</span>
+          <div>
+            <h3 class="text-lg sm:text-xl font-black text-slate-800 dark:text-white">智慧發音比對與診斷結果</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">點擊任意單字可聽標準發音；點擊「紅色錯誤單字」可開啟新句子強化特訓</p>
+          </div>
+        </div>
+
+        <!-- 儀表卡片群 & 複製成績按鈕 -->
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="bg-coolbrand-50 dark:bg-slate-800 border border-coolbrand-200 dark:border-slate-700 px-4 py-2 rounded-2xl text-center">
+            <div class="text-[11px] font-extrabold text-slate-500 dark:text-slate-400">相似比率</div>
+            <div id="metricSimilarity" class="text-2xl font-black text-coolbrand-600 dark:text-coolbrand-300">0%</div>
+          </div>
+
+          <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-4 py-2 rounded-2xl text-center">
+            <div class="text-[11px] font-extrabold text-blue-700 dark:text-blue-300">正確 / 總字數</div>
+            <div class="text-xl font-black text-blue-600 dark:text-blue-400">
+              <span id="metricCorrect">0</span> <span class="text-sm font-bold text-slate-400">/ <span id="metricTotal">0</span></span>
+            </div>
+          </div>
+
+          <button onclick="copyGradeReport()" class="px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition flex items-center gap-2">
+            <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+            <span>複製成績回報</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 顏色圖例與啟動錯字練習按鈕 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-stone-50 dark:bg-slate-800/70 px-4 py-3 rounded-2xl border border-stone-200/80 dark:border-slate-700 text-xs font-bold">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+            <span class="w-3 h-3 rounded-xs bg-blue-600 dark:bg-blue-400 inline-block"></span>
+            藍色：發音正確（點擊可試聽）
+          </span>
+          <span class="flex items-center gap-1.5 text-red-600 dark:text-red-400">
+            <span class="w-3 h-3 rounded-xs bg-red-600 dark:bg-red-400 inline-block"></span>
+            紅色：發音錯誤或漏讀（點擊練習新句）
+          </span>
+        </div>
+
+        <button onclick="startErrorPracticeFlow()" class="px-4 py-2 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5">
+          <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+          <span>開始錯誤單字練習 (<span id="errorWordCountBadge">0</span>)</span>
+        </button>
+      </div>
+
+      <!-- 藍紅字比較結果文章區 -->
+      <div id="comparisonOutputBox" class="p-5 sm:p-6 rounded-2xl bg-coolbg/70 dark:bg-slate-800/50 border border-stone-200 dark:border-slate-700 text-base sm:text-lg leading-loose font-medium">
+        <!-- 動態生成藍色與紅色單字 -->
+      </div>
+
+      <!-- 系統實際聽到的辨識文字 -->
+      <div class="space-y-1.5">
+        <span class="text-xs font-extrabold text-slate-500 dark:text-slate-400">系統辨識出的學生朗讀內容：</span>
+        <div id="recognizedTranscriptBox" class="p-3.5 rounded-xl bg-stone-50 dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-mono leading-relaxed">
+          -
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- 錯誤單字個別強化練習面板（生成 2 組新句子、跟讀通過即轉為藍色）           -->
+      <!-- =================================================================== -->
+      <div id="remediationPanel" class="hidden rounded-3xl bg-gradient-to-br from-rose-50 via-coolbrand-50 to-white dark:from-slate-800 dark:via-slate-800 dark:to-slate-900 border-2 border-rose-200 dark:border-rose-900/70 p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rose-200/70 dark:border-slate-700 pb-3.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-black">錯字個別強化練習</span>
+            <span class="text-sm font-bold text-slate-700 dark:text-slate-300">目前練習單字：</span>
+            <span id="activeErrorWordTitle" class="text-xl font-black text-red-600 dark:text-red-400 underline underline-offset-4">insulting</span>
+            <button onclick="speakText(currentPracticeWord)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-rose-200 dark:border-slate-600 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100 transition flex items-center gap-1">
+              <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+              聽單字發音
+            </button>
+          </div>
+
+          <!-- 切換其他紅色錯誤單字 -->
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-500 dark:text-slate-400">切換錯誤單字：</label>
+            <select id="errorWordSelect" onchange="openRemediationForWord(this.value)" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-xs font-extrabold text-red-600 dark:text-red-300 outline-none">
+            </select>
+          </div>
+        </div>
+
+        <!-- 系統生成的 2 組新例句卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="generatedSentencesGrid">
+          <!-- 動態產生 2 組例句卡片，可選擇任一句練習 -->
+        </div>
+
+        <!-- 新句子跟讀麥克風控制區 -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-700 flex flex-col sm:flex-row items-center gap-4">
+          <button id="remediationMicBtn" onclick="recordRemediationSentence()"
+            class="shrink-0 w-16 h-16 rounded-full bg-coolbrand-600 hover:bg-coolbrand-700 text-white shadow-md flex items-center justify-center transition transform active:scale-95">
+            <i data-lucide="mic" class="w-6 h-6"></i>
+          </button>
+          <div class="flex-1 text-center sm:text-left space-y-1">
+            <div class="text-xs font-extrabold text-coolbrand-600 dark:text-coolbrand-300">
+              正在練習第 <span id="selectedSentenceNum">1</span> 組新句子（點擊上方例句卡片可切換句子）：
+            </div>
+            <p id="activePracticeSentenceEn" class="text-sm sm:text-base font-bold text-slate-800 dark:text-white"></p>
+            <p id="remediationFeedbackText" class="text-xs text-slate-500 dark:text-slate-400">
+              按下左側麥克風唸出上方例句，通過辨識後上方文章中的紅字將立即轉為藍色！
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 隱藏剪貼簿緩衝區 -->
+      <textarea id="clipboardBuffer" class="sr-only" readonly></textarea>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 全螢幕沉浸式閱讀模式 Overlay                                           -->
+  <!-- ===================================================================== -->
+  <div id="fullscreenOverlay" class="hidden fixed inset-0 z-50 bg-coolbg dark:bg-slate-950 text-slate-800 dark:text-slate-100 overflow-y-auto transition-colors duration-300">
+    <!-- 頂部控制列 -->
+    <div class="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-stone-200 dark:border-slate-800 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+      <div class="flex items-center gap-2.5">
+        <span class="px-3 py-1 rounded-full bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-extrabold">沉浸式分段閱讀</span>
+        <h3 id="fsPassageTitle" class="font-black text-base sm:text-lg truncate max-w-[200px] sm:max-w-md">Bali's Day of Silence (Nyepi)</h3>
+        <span id="fsSentenceProgressBadge" class="hidden px-2.5 py-0.5 rounded-full bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-bold">
+          第 1 / 1 句
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 全螢幕三態主播放鈕（聆聽發音 / 暫停朗讀 / 繼續朗讀） -->
+        <button id="fsPlayPauseBtn" onclick="togglePlayPauseSpeech()" class="px-3.5 py-2 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
+          <i id="fsPlayPauseIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+          <span id="fsPlayPauseLabel">聆聽發音</span>
+        </button>
+
+        <!-- 重頭按鈕 -->
+        <button onclick="restartSpeech()" class="px-3 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition flex items-center gap-1" title="從第一句重新開始">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>重頭</span>
+        </button>
+
+        <!-- 語速切換（0.75x / 1.0x） -->
+        <div class="flex items-center bg-stone-100 dark:bg-slate-800 rounded-xl p-0.5 text-xs font-bold">
+          <button onclick="setSpeechRate(0.75)" class="rate-btn px-2 py-1.5 rounded-lg transition text-slate-600 dark:text-slate-300" data-rate="0.75">0.75x</button>
+          <button onclick="setSpeechRate(1.0)" class="rate-btn px-2 py-1.5 rounded-lg transition bg-coolbrand-600 text-white" data-rate="1.0">1.0x</button>
+        </div>
+
+        <!-- 顯示/隱藏翻譯切換 -->
+        <button id="fsToggleTransBtn" onclick="toggleTranslations(!fsShowTranslations)" class="px-3 py-2 rounded-xl bg-coolbrand-50 dark:bg-slate-800 border border-coolbrand-200 dark:border-slate-700 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+          <span id="fsToggleTransLabel">隱藏翻譯</span>
+        </button>
+
+        <!-- 文字大小（小/中/大/特大） -->
+        <div class="hidden md:flex items-center bg-stone-100 dark:bg-slate-800 rounded-xl p-0.5 text-xs font-bold">
+          <button onclick="setFsSize('sm')" class="fs-size-btn px-2 py-1.5 rounded-lg transition" data-size="sm">小</button>
+          <button onclick="setFsSize('md')" class="fs-size-btn px-2 py-1.5 rounded-lg transition" data-size="md">中</button>
+          <button onclick="setFsSize('lg')" class="fs-size-btn px-2 py-1.5 rounded-lg transition bg-coolbrand-600 text-white" data-size="lg">大</button>
+          <button onclick="setFsSize('xl')" class="fs-size-btn px-2 py-1.5 rounded-lg transition" data-size="xl">特大</button>
+        </div>
+
+        <!-- 亮色/暗色主題切換 -->
+        <button onclick="toggleDarkMode()" class="px-3 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5">
+          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">亮/暗色</span>
+        </button>
+
+        <!-- 退出全螢幕 -->
+        <button onclick="exitFullscreenMode()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5">
+          <i data-lucide="minimize-2" class="w-4 h-4"></i>
+          <span>退出全螢幕</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 全螢幕分段內容容器 -->
+    <div id="fsPassageContainer" class="max-w-4xl mx-auto px-4 sm:px-8 py-8 space-y-6 reader-lg">
+      <!-- 由 JS 動態產生 -->
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 學生登入 Modal                                                        -->
+  <!-- ===================================================================== -->
+  <div id="studentLoginModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-stone-200 dark:border-slate-700 space-y-5">
+      <div class="flex items-center justify-between border-b border-stone-100 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-600 dark:text-coolbrand-200 flex items-center justify-center">
+            <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-lg font-black text-slate-800 dark:text-white">學生身份登入</h3>
+        </div>
+        <button onclick="closeModal('studentLoginModal')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        請輸入您的班級、座號與姓名，完成朗讀評測後系統將自動帶入成績回報單中。
+      </p>
+
+      <div class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">班級</label>
+            <input type="text" id="loginClassInput" placeholder="例如：101" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-slate-600 bg-stone-50 dark:bg-slate-800 font-bold outline-none focus:border-coolbrand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">座號</label>
+            <input type="text" id="loginSeatInput" placeholder="例如：05" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-slate-600 bg-stone-50 dark:bg-slate-800 font-bold outline-none focus:border-coolbrand-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">姓名</label>
+          <input type="text" id="loginNameInput" placeholder="請輸入中文或英文姓名" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-slate-600 bg-stone-50 dark:bg-slate-800 font-bold outline-none focus:border-coolbrand-500" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 gap-2">
+        <button onclick="fillDemoStudent()" class="px-3 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 text-slate-600 dark:text-slate-300 text-xs font-bold">
+          快速填入範例 (101班 05號)
+        </button>
+        <button onclick="saveStudentInfo()" class="px-5 py-2.5 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs sm:text-sm font-extrabold shadow-sm">
+          確認登入
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 教師自訂文章 & 產生專屬學生分享連結 Modal                              -->
+  <!-- ===================================================================== -->
+  <div id="teacherArticleModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-stone-200 dark:border-slate-700 space-y-5">
+      <div class="flex items-center justify-between border-b border-stone-100 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-600 dark:text-coolbrand-200 flex items-center justify-center">
+            <i data-lucide="share-2" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-lg font-black text-slate-800 dark:text-white">教師自訂文章與派發作業連結</h3>
+        </div>
+        <button onclick="closeModal('teacherArticleModal')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        老師無需修改程式碼，只要貼上新文章並點擊「複製專屬學生作業網址」，學生打開連結就會自動載入您設定的文章與翻譯！
+      </p>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">文章標題 (Title)</label>
+          <input type="text" id="teacherTitleInput" class="w-full px-3.5 py-2 rounded-xl border border-stone-300 dark:border-slate-600 bg-stone-50 dark:bg-slate-800 font-bold outline-none focus:border-coolbrand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">英文文章內容（不同段落請用空行隔開）</label>
+          <textarea id="teacherEnInput" rows="5" class="w-full p-3 rounded-xl border border-stone-300 dark:border-slate-600 bg-stone-50 dark:bg-slate-800 text-sm outline-none focus:border-coolbrand-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">中文翻譯（選填，請依段落順序用空行隔開）</label>
+          <textarea id="teacherZhInput" rows="4" class="w-full p-3 rounded-xl border border-stone-300 dark:border-slate-600 bg-stone-50 dark:bg-slate-800 text-sm outline-none focus:border-coolbrand-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-stone-100 dark:border-slate-800">
+        <button onclick="restoreDefaultPassage()" class="px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 text-slate-600 dark:text-slate-300 text-xs font-bold">
+          還原預設文章
+        </button>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="applyTeacherArticleLocal()" class="px-4 py-2.5 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white text-xs font-bold">
+            套用至本機
+          </button>
+          <button onclick="generateAndCopyShareUrl()" class="px-4 py-2.5 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <span>複製專屬學生作業網址</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 操作說明 Modal                                                        -->
+  <!-- ===================================================================== -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-coolbg dark:bg-slate-900 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-stone-200 dark:border-slate-700 space-y-6">
+      <div class="flex items-center justify-between border-b border-stone-300 dark:border-slate-700 pb-3">
+        <h3 class="text-xl font-black text-slate-800 dark:text-white">篇章口說評測系統 Pro｜使用指南</h3>
+        <button onclick="closeModal('guideModal')" class="w-8 h-8 rounded-full bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs leading-relaxed">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-stone-200 dark:border-slate-700 space-y-2">
+          <div class="font-black text-coolbrand-600 dark:text-coolbrand-300 text-sm">1. 逐句示範與單字試聽</div>
+          <p>📌 按「示範朗讀」可逐句播放，隨時可按「暫停」並從停下的句子繼續。</p>
+          <p>📌 文章中<strong>每一個單字都能直接點擊發音</strong>；每句前方也有獨立的單句朗讀與單句跟讀按鈕。</p>
+        </div>
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-stone-200 dark:border-slate-700 space-y-2">
+          <div class="font-black text-coolbrand-600 dark:text-coolbrand-300 text-sm">2. 開口朗讀與錄音回放</div>
+          <p>📌 按下「開始開口朗讀」後請大聲唸出英文，畫面會即時跳動音量波形與辨識字幕。</p>
+          <p>📌 結束後可直接在右側播放器重聽或下載自己的錄音檔。</p>
+        </div>
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-stone-200 dark:border-slate-700 space-y-2">
+          <div class="font-black text-coolbrand-600 dark:text-coolbrand-300 text-sm">3. 藍紅字診斷與錯字特訓</div>
+          <p>📌 <span class="text-blue-600 font-bold">藍色字</span>代表唸對，<span class="text-red-600 font-bold">紅色字</span>代表錯誤或漏讀。</p>
+          <p>📌 點擊任一紅色單字會生成 2 組新句子，跟讀通過後紅字會即時轉為藍色並更新分數！</p>
+        </div>
+      </div>
+
+      <div class="text-right">
+        <button onclick="closeModal('guideModal')" class="px-6 py-2.5 rounded-xl bg-coolbrand-600 text-white text-xs sm:text-sm font-extrabold">開始練習</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 頁尾 -->
+  <footer class="text-center py-5 text-xs text-slate-400">
+    篇章口說評測系統 Pro ・ 支援 GitHub Pages 靜態部署與網址參數派發作業
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- 核心 JavaScript 應用程式邏輯                                           -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. 預設文章資料（Bali's Day of Silence (Nyepi)）與豐富例句庫
+    // =========================================================================
+    const DEFAULT_PASSAGE = {
+      title: "Bali's Day of Silence (Nyepi)",
+      paragraphs: [
+        {
+          en: `A tourist from Switzerland has been given a one-year jail sentence in Bali, Indonesia. His crime was insulting (saying bad things about) an important Hindu festival called Nyepi. In English, this is called Day of Silence. It is a sacred time for Hindus in Bali. On this day, the island becomes quiet. People stay at home. They try to be silent, and they fast and meditate. The 26-year-old Swiss tourist broke the rules by going outside. He filmed himself walking to an empty beach. As he walked, he used a lot of swear words and bad language. He said the silence and lack of people were "crazy". He was arrested after the video he uploaded on social media made Balinese people angry.`,
+          zh: `一名來自瑞士的觀光客在印尼峇里島被判處一年有期徒刑。他的罪行是侮辱（說壞話詆毀）一個名為「安寧日」（Nyepi）的重要印度教節日。在英文中，這被稱為「沉默日」。對峇里島的印度教徒來說，這是一個神聖的時刻。在這一天，整座島嶼變得寂靜無聲。人們待在家裡，試著保持安靜，並進行禁食與冥想。這名 26 歲的瑞士觀光客卻違規外出，他拍攝自己走向無人海灘的過程，邊走邊說了許多髒話與不雅言語，還稱這種寂靜與空無一人的景象「很瘋狂」。他在社群媒體上傳該影片激怒了峇里島民眾後遭到逮捕。`
+        },
+        {
+          en: `The Day of Silence has been celebrated for centuries. Today, people in Bali keep quiet from 6 am one day to 6 am the following day. During this period, people do not work, travel, or take part in leisure activities. Bali's airport shuts down and people have less access to the internet. Most people must stay at home. However, some people, such as traditional Balinese security officers, can go outside. They walk the streets to make sure people are indoors. The judge said the tourist made Balinese people angry and hurt their religious feelings. The tourist said he did not understand how important Nyepi was, and that he did not mean to insult the Balinese people. He expressed deep regret for what he did.`,
+          zh: `「沉默日」已經慶祝了數個世紀。如今，峇里島民眾會從一天的早上 6 點到隔天早上 6 點保持安靜。在這段期間，人們不工作、不旅行，也不從事休閒活動。峇里島的機場會關閉，網路連線也會受限。大多數人都必須待在家中；不過，部分人員（例如傳統的峇里島維安人員）可以外出，他們在街道上巡邏以確保民眾都待在室內。法官表示，該名觀光客激怒了峇里島民眾並傷害了他們的宗教情感。該名觀光客則表示自己當時不了解安寧日有多重要，並非有意侮辱峇里島人民，並對自己的行為深表懊悔。`
+        }
+      ]
+    };
+
+    // 錯誤單字 2 組實用新例句庫
+    const REMEDIATION_SENTENCE_BANK = {
+      "tourist": [
+        { en: "Every summer, thousands of tourists visit the ancient temples on the island.", zh: "每年夏天，成千上萬的觀光客造訪島上的古老寺廟。" },
+        { en: "A friendly local guide helped the lost tourist find his hotel.", zh: "一位友善的當地導遊幫助迷路的觀光客找到了他的飯店。" }
+      ],
+      "switzerland": [
+        { en: "Switzerland is famous for its snow-covered Alps and precision watches.", zh: "瑞士以白雪覆蓋的阿爾卑斯山與精密手錶聞名。" },
+        { en: "We plan to take a scenic train ride across Switzerland next winter.", zh: "我們計畫明年冬天搭景觀火車橫越瑞士。" }
+      ],
+      "sentence": [
+        { en: "The judge gave the offender a six-month prison sentence.", zh: "法官判處這名違法者六個月的監禁。" },
+        { en: "Please read the complete sentence aloud with clear pronunciation.", zh: "請用清晰的發音大聲朗讀整個句子。" }
+      ],
+      "indonesia": [
+        { en: "Indonesia is an archipelago nation consisting of over seventeen thousand islands.", zh: "印尼是一個由一萬七千多座島嶼組成的群島國家。" },
+        { en: "Bali is one of the most popular travel destinations in Indonesia.", zh: "峇里島是印尼最受歡迎的旅遊勝地之一。" }
+      ],
+      "crime": [
+        { en: "Damaging public property is considered a serious crime.", zh: "破壞公物被視為一項嚴重的罪行。" },
+        { en: "Local police worked together to reduce street crime in the city.", zh: "當地警方通力合作以減少城市中的街頭犯罪。" }
+      ],
+      "insulting": [
+        { en: "He apologized sincerely for insulting his teammate during the match.", zh: "他為在比賽中侮辱隊友而誠摯道歉。" },
+        { en: "Making insulting remarks about other cultures is completely unacceptable.", zh: "對其他文化發表侮辱性言論是完全不可接受的。" }
+      ],
+      "insult": [
+        { en: "You should never insult other people's religious traditions.", zh: "你絕不應該侮辱他人的宗教傳統。" },
+        { en: "She felt that his careless comment was an insult to her hard work.", zh: "她覺得他那句漫不經心的評論是對她努力的侮辱。" }
+      ],
+      "hindu": [
+        { en: "Diwali is a joyful Hindu festival celebrated with glowing lamps.", zh: "排燈節是一個以璀璨燈火慶祝的歡樂印度教節日。" },
+        { en: "Many Hindu families gather to pray and share traditional sweets.", zh: "許多印度教家庭聚在一起祈禱並分享傳統甜點。" }
+      ],
+      "festival": [
+        { en: "The annual lantern festival attracts visitors from all over the world.", zh: "一年一度的燈會吸引了來自世界各地的遊客。" },
+        { en: "Everyone in the village wore colorful clothes for the harvest festival.", zh: "村裡的每個人都為豐收節穿上了色彩繽紛的服飾。" }
+      ],
+      "silence": [
+        { en: "The audience listened in complete silence as the violinist played.", zh: "當小提琴家演奏時，觀眾完全安靜地聆聽。" },
+        { en: "Breaking the silence in a library can disturb people who are studying.", zh: "在圖書館裡打破沉默會干擾正在讀書的人。" }
+      ],
+      "sacred": [
+        { en: "Visitors must remove their shoes before entering the sacred temple.", zh: "訪客進入這座神聖的寺廟前必須脫鞋。" },
+        { en: "The mountain is regarded as a sacred place by the indigenous tribe.", zh: "這座山被原住民族視為神聖之地。" }
+      ],
+      "silent": [
+        { en: "Please switch your mobile phones to silent mode during the show.", zh: "表演期間請將手機切換為靜音模式。" },
+        { en: "The snowy forest was completely silent except for the sound of wind.", zh: "除了風聲之外，積雪的森林一片寂靜。" }
+      ],
+      "fast": [
+        { en: "Some people fast from sunrise to sunset during holy months.", zh: "有些人在神聖的月份裡從日出到日落進行禁食。" },
+        { en: "Doctors advise patients to fast for eight hours before a blood test.", zh: "醫生建議病人在抽血檢查前禁食八小時。" }
+      ],
+      "meditate": [
+        { en: "She likes to meditate for fifteen minutes every morning to stay calm.", zh: "她喜歡每天早上冥想十五分鐘以保持平靜。" },
+        { en: "Finding a quiet corner helps beginners meditate more easily.", zh: "找一個安靜的角落有助於初學者更容易冥想。" }
+      ],
+      "swear": [
+        { en: "Using swear words in public places is considered very rude.", zh: "在公共場合說髒話被認為是非常粗魯的。" },
+        { en: "The coach warned the players not to swear at the referee.", zh: "教練警告球員不要對裁判說髒話。" }
+      ],
+      "arrested": [
+        { en: "The suspect was arrested by police officers at the airport.", zh: "嫌犯在機場遭到警方逮捕。" },
+        { en: "Several protesters were arrested after blocking the main highway.", zh: "幾名抗議者在封鎖主要高速公路後遭到逮捕。" }
+      ],
+      "uploaded": [
+        { en: "She uploaded her travel vlog to social media yesterday evening.", zh: "她昨天傍晚把旅遊影片上傳到了社群媒體。" },
+        { en: "Make sure all your homework files are uploaded before midnight.", zh: "請確保所有作業檔案在午夜前上傳完畢。" }
+      ],
+      "balinese": [
+        { en: "Traditional Balinese dance is famous for its graceful hand gestures.", zh: "傳統的峇里島舞蹈以其優雅的手勢聞名。" },
+        { en: "Balinese people prepare offerings of flowers and incense every morning.", zh: "峇里島居民每天早上都會準備鮮花與線香的供品。" }
+      ],
+      "celebrated": [
+        { en: "Lunar New Year is celebrated by millions of families across Asia.", zh: "農曆新年受到全亞洲數百萬個家庭的慶祝。" },
+        { en: "They celebrated their graduation with a big dinner by the harbor.", zh: "他們在港口邊享用了一頓豐盛的晚餐來慶祝畢業。" }
+      ],
+      "centuries": [
+        { en: "This stone castle has stood on the hill for more than five centuries.", zh: "這座石頭城堡已經矗立在山丘上超過五個世紀。" },
+        { en: "For centuries, sailors used the stars to navigate across the ocean.", zh: "幾個世紀以來，水手們利用星星在海洋中導航。" }
+      ],
+      "period": [
+        { en: "During the final exam period, the study hall stays open late.", zh: "在期末考期間，自習室會開放到很晚。" },
+        { en: "The museum displays artworks from the Renaissance period.", zh: "這座博物館展出了文藝復興時期的藝術品。" }
+      ],
+      "leisure": [
+        { en: "Cycling and gardening are my grandfather's favorite leisure activities.", zh: "騎自行車和園藝是我祖父最喜歡的休閒活動。" },
+        { en: "Modern workers try to balance their busy jobs with enough leisure time.", zh: "現代上班族試著在繁忙的工作與充足的休閒時間之間取得平衡。" }
+      ],
+      "access": [
+        { en: "All students have free access to the digital library resources.", zh: "所有學生都可以免費使用數位圖書館資源。" },
+        { en: "Heavy snow blocked access to the mountain village for three days.", zh: "大雪阻斷了通往山村的道路長達三天。" }
+      ],
+      "traditional": [
+        { en: "People wear traditional costumes during the spring parade.", zh: "人們在春季遊行期間穿著傳統服裝。" },
+        { en: "This restaurant serves traditional dishes made from family recipes.", zh: "這家餐廳供應依據家族食譜製作的傳統菜餚。" }
+      ],
+      "security": [
+        { en: "Airport security officers check every passenger's carry-on bag.", zh: "機場維安人員會檢查每位乘客的隨身行李。" },
+        { en: "The museum installed new cameras to improve nighttime security.", zh: "博物館安裝了新的攝影機以加強夜間安全。" }
+      ],
+      "indoors": [
+        { en: "Because of the severe typhoon, residents were told to stay indoors.", zh: "由於強烈颱風來襲，居民被告知要待在室內。" },
+        { en: "On rainy afternoons, children enjoy playing board games indoors.", zh: "在下雨的午後，孩子們喜歡在室內玩桌遊。" }
+      ],
+      "judge": [
+        { en: "The judge listened carefully to both lawyers before giving a ruling.", zh: "法官在做出裁決前仔細聆聽了雙方律師的陳述。" },
+        { en: "Never judge a book by its cover or a person by their appearance.", zh: "切勿以貌取人或僅憑封面判斷一本書。" }
+      ],
+      "religious": [
+        { en: "Tourists should dress respectfully when visiting religious sites.", zh: "觀光客造訪宗教場所時應該穿著得體。" },
+        { en: "Freedom of religious belief is protected by the constitution.", zh: "宗教信仰自由受到憲法的保障。" }
+      ],
+      "expressed": [
+        { en: "The principal expressed her appreciation to all the student volunteers.", zh: "校長向所有學生志工表達了感謝。" },
+        { en: "Many residents expressed concern about the new traffic plan.", zh: "許多居民對新的交通計畫表達了關切。" }
+      ],
+      "regret": [
+        { en: "He expressed deep regret for not preparing well for the interview.", zh: "他對沒有好好準備面試表達了深深的懊悔。" },
+        { en: "She had no regret about leaving her city job to become a teacher.", zh: "她對於辭去城市工作成為一名老師毫不後悔。" }
+      ]
+    };
+
+    // =========================================================================
+    // 2. 全域狀態變數
+    // =========================================================================
+    let passageData = JSON.parse(JSON.stringify(DEFAULT_PASSAGE));
+    let flatSentences = []; // [{ id, paraIdx, text }]
+    let studentProfile = { cls: '', seat: '', name: '' };
+
+    // TTS 逐句朗讀狀態
+    let ttsState = 'idle'; // 'idle' | 'playing' | 'paused'
+    let currentSentenceIdx = 0;
+    let queueEndIdx = null; // 若只播放單一段落，記錄該段最後一句的索引
+    let currentSpeechRate = 1.0;
+
+    // 閱讀設定狀態
+    let showTranslations = false;
+    let fsShowTranslations = true;
+    let readerSizeClass = 'reader-md';
+    let fsSizeKey = 'lg';
+    let evalTargetMode = 'full'; // 'full' | 'sentence'
+    let evalTargetSentenceText = '';
+    let isRecording = false;
+    let speechRec = null;
+    let mediaRecorder = null;
+    let audioContext = null;
+    let analyserNode = null;
+    let waveformAnimId = null;
+    let recordedChunks = [];
+    let accumulatedTranscript = '';
+    let timerInterval = null;
+    let elapsedSec = 0;
+
+    // 評測結果與錯字練習狀態
+    let comparisonRecords = []; // [{ raw, clean, matched }]
+    let currentErrorWordList = [];
+    let currentPracticeWord = '';
+    let currentPracticeSentences = [];
+    let selectedPracticeSentenceIdx = 0;
+
+    // =========================================================================
+    // 3. 初始化與網址參數載入 (?data=Base64)
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadPassageFromUrlIfPresent();
+      loadStudentProfile();
+      renderPassageView();
+      initIdleWaveform();
+    });
+
+    function loadPassageFromUrlIfPresent() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const encoded = params.get('data') || hashParams.get('data');
+        if (encoded) {
+          const jsonStr = decodeURIComponent(escape(atob(encoded)));
+          const parsed = JSON.parse(jsonStr);
+          if (parsed && parsed.title && Array.isArray(parsed.paragraphs) && parsed.paragraphs.length > 0) {
+            passageData = parsed;
+            showToast(`已自動載入老師派發的文章：「${parsed.title}」`);
+          }
+        }
+      } catch (err) {
+        console.warn('URL 文章參數解析失敗，使用預設文章:', err);
+      }
+    }
+
+    // =========================================================================
+    // 4. 學生登入管理
+    // =========================================================================
+    function loadStudentProfile() {
+      try {
+        const raw = localStorage.getItem('oral_pro_student');
+        if (raw) {
+          studentProfile = JSON.parse(raw);
+          updateStudentHeaderUI();
+        } else {
+          // 初次開啟彈出簡潔登入框
+          setTimeout(() => openStudentModal(), 450);
+        }
+      } catch (e) {}
+    }
+
+    function openStudentModal() {
+      document.getElementById('loginClassInput').value = studentProfile.cls || '';
+      document.getElementById('loginSeatInput').value = studentProfile.seat || '';
+      document.getElementById('loginNameInput').value = studentProfile.name || '';
+      openModal('studentLoginModal');
+    }
+
+    function fillDemoStudent() {
+      document.getElementById('loginClassInput').value = '101';
+      document.getElementById('loginSeatInput').value = '05';
+      document.getElementById('loginNameInput').value = '王小明';
+    }
+
+    function saveStudentInfo() {
+      const cls = document.getElementById('loginClassInput').value.trim();
+      const seat = document.getElementById('loginSeatInput').value.trim();
+      const name = document.getElementById('loginNameInput').value.trim();
+      if (!cls || !seat) {
+        showToast('請至少輸入班級與座號喔！');
+        return;
+      }
+      studentProfile = { cls, seat, name };
+      localStorage.setItem('oral_pro_student', JSON.stringify(studentProfile));
+      updateStudentHeaderUI();
+      closeModal('studentLoginModal');
+      showToast(`歡迎 ${cls} 班 ${seat} 號 ${name}！`);
+    }
+
+    function updateStudentHeaderUI() {
+      const label = document.getElementById('headerStudentLabel');
+      if (studentProfile.cls || studentProfile.seat) {
+        label.textContent = `${studentProfile.cls}班 ${studentProfile.seat}號 ${studentProfile.name}`.trim();
+      } else {
+        label.textContent = '未登入學生';
+      }
+    }
+
+    // =========================================================================
+    // 5. 文章拆句、渲染可點擊單字與單句控制
+    // =========================================================================
+    function splitParagraphIntoSentences(text) {
+      // 智慧分句：保護常見縮寫如 a.m. / p.m. / Mr. / Ms.
+      const protectedText = text
+        .replace(/a\.m\./gi, 'a_m_')
+        .replace(/p\.m\./gi, 'p_m_')
+        .replace(/Mr\./g, 'Mr_')
+        .replace(/Ms\./g, 'Ms_');
+
+      const rawMatches = protectedText.match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g) || [protectedText];
+      return rawMatches.map(s =>
+        s.replace(/a_m_/g, 'a.m.')
+         .replace(/p_m_/g, 'p.m.')
+         .replace(/Mr_/g, 'Mr.')
+         .replace(/Ms_/g, 'Ms.')
+         .trim()
+      ).filter(Boolean);
+    }
+
+    function buildInteractiveSentenceHTML(sentenceText) {
+      // 將句子拆分為「單字」與「空白/標點」，讓每個英文單字都可獨立點擊發音
+      const tokens = sentenceText.split(/(\s+)/);
+      return tokens.map(token => {
+        if (/^\s+$/.test(token)) return token;
+        // 分離前後標點與核心單字
+        const match = token.match(/^([^A-Za-z0-9]*)([A-Za-z0-9'-]+)([^A-Za-z0-9]*)$/);
+        if (!match) return escapeHtml(token);
+        const [, prefix, coreWord, suffix] = match;
+        const safeWord = coreWord.replace(/'/g, "\\'");
+        return `${escapeHtml(prefix)}<span class="clickable-word font-medium" onclick="handleWordClick(this, '${safeWord}')" title="點擊聽「${escapeHtml(coreWord)}」發音">${escapeHtml(coreWord)}</span>${escapeHtml(suffix)}`;
+      }).join('');
+    }
+
+    function renderPassageView() {
+      document.getElementById('passageTitle').textContent = passageData.title;
+      document.getElementById('fsPassageTitle').textContent = passageData.title;
+
+      const container = document.getElementById('passageContainer');
+      const fsContainer = document.getElementById('fsPassageContainer');
+      container.innerHTML = '';
+      fsContainer.innerHTML = '';
+      flatSentences = [];
+
+      let totalWords = 0;
+
+      passageData.paragraphs.forEach((para, pIdx) => {
+        const sentences = splitParagraphIntoSentences(para.en);
+        totalWords += para.en.trim().split(/\s+/).length;
+
+        // 主閱讀區段落區塊
+        const paraEl = document.createElement('div');
+        paraEl.className = 'space-y-3 pb-5 border-b border-stone-100 dark:border-slate-800 last:border-b-0 last:pb-0';
+
+        const sentencesWrap = document.createElement('div');
+        sentencesWrap.className = 'space-y-2.5';
+
+        sentences.forEach((sText) => {
+          const sIdx = flatSentences.length;
+          flatSentences.push({ id: sIdx, paraIdx: pIdx, text: sText });
+
+          const row = document.createElement('div');
+          row.id = `sentence-row-${sIdx}`;
+          row.className = 'sentence-row group rounded-2xl p-2.5 -mx-2.5 transition-colors duration-200 hover:bg-stone-50/90 dark:hover:bg-slate-800/50 flex items-start gap-2.5';
+
+          const escapedForAttr = sText.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+
+          row.innerHTML = `
+            <div class="shrink-0 flex items-center gap-1 mt-1">
+              <button onclick="speakSingleSentence(${sIdx})" class="w-7 h-7 rounded-lg bg-coolbrand-50 dark:bg-slate-800 hover:bg-coolbrand-600 text-coolbrand-600 dark:text-coolbrand-300 hover:text-white flex items-center justify-center transition shadow-2xs" title="🔊 單句朗讀">
+                <i data-lucide="volume-1" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="activateSingleSentenceEval(${sIdx})" class="px-2 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-600 text-indigo-700 dark:text-indigo-300 hover:text-white text-[11px] font-extrabold flex items-center gap-1 transition" title="🎯 切換為此句跟讀測驗">
+                <i data-lucide="target" class="w-3 h-3"></i>
+                <span class="hidden sm:inline">跟讀</span>
+              </button>
+            </div>
+            <div class="flex-1 text-slate-800 dark:text-slate-100">
+              ${buildInteractiveSentenceHTML(sText)}
+            </div>
+          `;
+          sentencesWrap.appendChild(row);
+        });
+
+        paraEl.appendChild(sentencesWrap);
+
+        // 中文翻譯列
+        // 全螢幕分段卡片（逐句包裹 span 以便即時高亮，並支援該段播放與隨時暫停）
+        const fsStartIdx = flatSentences.length - sentences.length;
+        const fsEndIdx = flatSentences.length - 1;
+        const fsSentenceSpans = sentences.map((s, offset) => {
+          const globalIdx = fsStartIdx + offset;
+          return `<span id="fs-sentence-${globalIdx}" class="fs-sentence-span rounded-lg px-1 py-0.5 transition-colors duration-200">${buildInteractiveSentenceHTML(s)}</span>`;
+        }).join(' ');
+
+        const fsCard = document.createElement('div');
+        fsCard.className = 'bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm border border-stone-200 dark:border-slate-800 space-y-4';
+        fsCard.innerHTML = `
+          <div class="flex items-center justify-between border-b border-stone-100 dark:border-slate-800 pb-3">
+            <span class="px-3 py-1 rounded-full bg-coolbrand-100 dark:bg-coolbrand-700/40 text-coolbrand-700 dark:text-coolbrand-200 text-xs font-extrabold">第 ${pIdx + 1} 段</span>
+            <button onclick="playParagraphRange(${fsStartIdx}, ${fsEndIdx})" class="px-3.5 py-1.5 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-2xs">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              播放本段（可按頂部暫停）
+            </button>
+          </div>
+          <div class="leading-relaxed text-slate-800 dark:text-slate-100">
+            ${fsSentenceSpans}
+          </div>
+          <div class="fs-translation-block ${fsShowTranslations ? 'block' : 'hidden'} pt-3 border-t border-stone-100 dark:border-slate-800 text-slate-600 dark:text-slate-300 text-base leading-relaxed">
+            ${para.zh || '（此段落未提供中文翻譯）'}
+          </div>
+        `;
+        fsContainer.appendChild(fsCard);
+      });
+
+      document.getElementById('passageStatsBadge').textContent = `共 ${flatSentences.length} 句 / ${totalWords} 字`;
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. 強化版 TTS 語音引擎（逐句暫停/繼續、單句朗讀、單字點擊波紋發音）
+    // =========================================================================
+    function handleWordClick(el, word) {
+      // 視覺波紋高亮
+      el.classList.remove('word-speaking-pop');
+      void el.offsetWidth; // 觸發 reflow 重啟動畫
+      el.classList.add('word-speaking-pop');
+
+      // 若正在整篇播放，先暫停以免聲音重疊
+      if (ttsState === 'playing') {
+        pauseSpeechQueue();
+      }
+      speakText(word, Math.min(currentSpeechRate, 0.95));
+    }
+
+    function speakText(text, customRate) {
+      if (!('speechSynthesis' in window)) {
+        showToast('您的瀏覽器不支援語音合成功能');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'en-US';
+      utter.rate = customRate || currentSpeechRate;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function speakSingleSentence(idx) {
+      stopSpeechQueue();
+      currentSentenceIdx = idx;
+      highlightSentenceRow(idx);
+      const sObj = flatSentences[idx];
+      if (!sObj) return;
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(sObj.text);
+      utter.lang = 'en-US';
+      utter.rate = currentSpeechRate;
+      utter.onend = () => {
+        clearSentenceHighlights();
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function speakParagraphFull(pIdx) {
+      const startIdx = flatSentences.findIndex(s => s.paraIdx === pIdx);
+      let endIdx = startIdx;
+      for (let i = startIdx; i < flatSentences.length; i++) {
+        if (flatSentences[i].paraIdx === pIdx) endIdx = i;
+      }
+      if (startIdx !== -1) {
+        playParagraphRange(startIdx, endIdx);
+      }
+    }
+
+    function playParagraphRange(startIdx, endIdx) {
+      window.speechSynthesis.cancel();
+      currentSentenceIdx = startIdx;
+      queueEndIdx = endIdx;
+      playSentenceQueueFrom(startIdx);
+    }
+
+    function togglePlayPauseSpeech() {
+      if (ttsState === 'playing') {
+        pauseSpeechQueue();
+      } else if (ttsState === 'paused') {
+        resumeSpeechQueue();
+      } else {
+        currentSentenceIdx = 0;
+        queueEndIdx = flatSentences.length - 1;
+        playSentenceQueueFrom(0);
+      }
+    }
+
+    function playSentenceQueueFrom(idx) {
+      const limitIdx = queueEndIdx !== null ? queueEndIdx : flatSentences.length - 1;
+      if (idx > limitIdx || idx >= flatSentences.length) {
+        stopSpeechQueue();
+        showToast('示範朗讀播放完畢！');
+        return;
+      }
+
+      ttsState = 'playing';
+      currentSentenceIdx = idx;
+      updateTtsButtonsUI();
+      highlightSentenceRow(idx);
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(flatSentences[idx].text);
+      utter.lang = 'en-US';
+      utter.rate = currentSpeechRate;
+
+      utter.onend = () => {
+        if (ttsState === 'playing') {
+          playSentenceQueueFrom(idx + 1);
+        }
+      };
+      utter.onerror = () => {
+        if (ttsState === 'playing') {
+          stopSpeechQueue();
+        }
+      };
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function pauseSpeechQueue() {
+      ttsState = 'paused';
+      window.speechSynthesis.cancel(); // 取消當前句，保留 currentSentenceIdx 與 queueEndIdx 以便接續
+      updateTtsButtonsUI();
+      showToast(`已暫停於第 ${currentSentenceIdx + 1} 句，按「繼續朗讀」可從該句接續`);
+    }
+
+    function resumeSpeechQueue() {
+      playSentenceQueueFrom(currentSentenceIdx);
+    }
+
+    function restartSpeech() {
+      window.speechSynthesis.cancel();
+      currentSentenceIdx = 0;
+      queueEndIdx = flatSentences.length - 1;
+      playSentenceQueueFrom(0);
+    }
+
+    function stopSpeechQueue() {
+      ttsState = 'idle';
+      queueEndIdx = null;
+      window.speechSynthesis.cancel();
+      clearSentenceHighlights();
+      updateTtsButtonsUI();
+    }
+
+    function updateTtsButtonsUI() {
+      const btn = document.getElementById('ttsPlayPauseBtn');
+      const text = document.getElementById('ttsPlayPauseText');
+      const badge = document.getElementById('sentenceProgressBadge');
+
+      const fsBtn = document.getElementById('fsPlayPauseBtn');
+      const fsLabel = document.getElementById('fsPlayPauseLabel');
+      const fsBadge = document.getElementById('fsSentenceProgressBadge');
+
+      if (ttsState === 'playing') {
+        btn.className = 'px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5';
+        text.textContent = '暫停朗讀';
+        badge.classList.remove('hidden');
+        badge.textContent = `朗讀中：第 ${currentSentenceIdx + 1} / ${flatSentences.length} 句`;
+
+        fsBtn.className = 'px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5';
+        fsLabel.textContent = '暫停朗讀';
+        fsBadge.classList.remove('hidden');
+        fsBadge.textContent = `朗讀中：第 ${currentSentenceIdx + 1} / ${flatSentences.length} 句`;
+      } else if (ttsState === 'paused') {
+        btn.className = 'px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5';
+        text.textContent = '繼續朗讀';
+        badge.classList.remove('hidden');
+        badge.textContent = `已暫停：第 ${currentSentenceIdx + 1} / ${flatSentences.length} 句`;
+
+        fsBtn.className = 'px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5';
+        fsLabel.textContent = '繼續朗讀';
+        fsBadge.classList.remove('hidden');
+        fsBadge.textContent = `已暫停：第 ${currentSentenceIdx + 1} / ${flatSentences.length} 句`;
+      } else {
+        btn.className = 'px-3.5 py-2 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5';
+        text.textContent = '示範朗讀';
+        badge.classList.add('hidden');
+
+        fsBtn.className = 'px-3.5 py-2 rounded-xl bg-coolbrand-600 hover:bg-coolbrand-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5';
+        fsLabel.textContent = '聆聽發音';
+        fsBadge.classList.add('hidden');
+      }
+    }
+
+    function highlightSentenceRow(idx) {
+      clearSentenceHighlights();
+      const row = document.getElementById(`sentence-row-${idx}`);
+      if (row) {
+        row.classList.add('bg-coolbrand-100/80', 'dark:bg-coolbrand-900/40', 'ring-2', 'ring-coolbrand-400');
+        if (document.getElementById('fullscreenOverlay').classList.contains('hidden')) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+      const fsSpan = document.getElementById(`fs-sentence-${idx}`);
+      if (fsSpan) {
+        fsSpan.classList.add('bg-coolbrand-100', 'dark:bg-coolbrand-900/60', 'ring-2', 'ring-coolbrand-400');
+        if (!document.getElementById('fullscreenOverlay').classList.contains('hidden')) {
+          fsSpan.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    }
+
+    function clearSentenceHighlights() {
+      document.querySelectorAll('.sentence-row').forEach(el => {
+        el.classList.remove('bg-coolbrand-100/80', 'dark:bg-coolbrand-900/40', 'ring-2', 'ring-coolbrand-400');
+      });
+      document.querySelectorAll('.fs-sentence-span').forEach(el => {
+        el.classList.remove('bg-coolbrand-100', 'dark:bg-coolbrand-900/60', 'ring-2', 'ring-coolbrand-400');
+      });
+    }
+
+    function setSpeechRate(rate) {
+      currentSpeechRate = rate;
+      document.querySelectorAll('.rate-btn').forEach(btn => {
+        const r = parseFloat(btn.dataset.rate);
+        if (r === rate) {
+          btn.className = 'rate-btn px-2 py-1.5 rounded-lg transition bg-coolbrand-600 text-white';
+        } else {
+          btn.className = 'rate-btn px-2 py-1.5 rounded-lg transition text-slate-600 dark:text-slate-300';
+        }
+      });
+      if (ttsState === 'playing') {
+        playSentenceQueueFrom(currentSentenceIdx);
+      }
+    }
+
+    // =========================================================================
+    // 7. 閱讀設定與全螢幕模式
+    // =========================================================================
+    function toggleSettingsMenu() {
+      document.getElementById('settingsMenu').classList.toggle('hidden');
+    }
+
+    function setReaderSize(sizeKey) {
+      readerSizeClass = `reader-${sizeKey}`;
+      const container = document.getElementById('passageContainer');
+      container.classList.remove('reader-sm', 'reader-md', 'reader-lg', 'reader-xl');
+      container.classList.add(readerSizeClass);
+
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        if (btn.dataset.size === sizeKey) {
+          btn.className = 'size-btn py-1.5 rounded-lg border text-xs font-bold bg-coolbrand-600 text-white border-coolbrand-600';
+        } else {
+          btn.className = 'size-btn py-1.5 rounded-lg border border-stone-200 dark:border-slate-600 text-xs font-bold';
+        }
+      });
+    }
+
+    function toggleTranslations(checked) {
+      const isFullscreen = !document.getElementById('fullscreenOverlay').classList.contains('hidden');
+      if (isFullscreen) {
+        fsShowTranslations = checked;
+        document.querySelectorAll('.fs-translation-block').forEach(el => {
+          el.classList.toggle('hidden', !checked);
+        });
+        const label = document.getElementById('fsToggleTransLabel');
+        if (label) label.textContent = checked ? '隱藏翻譯' : '顯示翻譯';
+      } else {
+        showTranslations = checked;
+        document.querySelectorAll('.translation-block').forEach(el => {
+          el.classList.toggle('hidden', !checked);
+        });
+      }
+    }
+
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('themeText').textContent = isDark ? '切換亮色' : '切換暗色';
+    }
+
+    function enterFullscreenMode() {
+      document.getElementById('fullscreenOverlay').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      if (ttsState !== 'idle') {
+        highlightSentenceRow(currentSentenceIdx);
+      }
+    }
+
+    function exitFullscreenMode() {
+      document.getElementById('fullscreenOverlay').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function setFsSize(sizeKey) {
+      fsSizeKey = sizeKey;
+      const classes = ['reader-sm', 'reader-md', 'reader-lg', 'reader-xl'];
+      const el = document.getElementById('fsPassageContainer');
+      el.classList.remove(...classes);
+      el.classList.add(`reader-${sizeKey}`);
+
+      document.querySelectorAll('.fs-size-btn').forEach(btn => {
+        if (btn.dataset.size === sizeKey) {
+          btn.className = 'fs-size-btn px-2 py-1.5 rounded-lg transition bg-coolbrand-600 text-white';
+        } else {
+          btn.className = 'fs-size-btn px-2 py-1.5 rounded-lg transition text-slate-600 dark:text-slate-300';
+        }
+      });
+    }
+
+    function handleUploadedAudioFile(inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const audioEl = document.getElementById('playbackAudio');
+      audioEl.src = url;
+      document.getElementById('playbackHint').textContent = `已載入音檔「${file.name}」，可播放聆聽或使用下方文字模擬測試比對。`;
+      document.getElementById('simulatorBox').classList.remove('hidden');
+      showToast(`已載入音檔：${file.name}`);
+    }
+
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('themeText').textContent = isDark ? '切換亮色' : '切換暗色';
+    }
+
+    function enterFullscreenMode() {
+      document.getElementById('fullscreenOverlay').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function exitFullscreenMode() {
+      document.getElementById('fullscreenOverlay').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function adjustFsSize(delta) {
+      const classes = ['reader-sm', 'reader-md', 'reader-lg', 'reader-xl'];
+      fsSizeIndex = Math.max(0, Math.min(classes.length - 1, fsSizeIndex + delta));
+      const el = document.getElementById('fsPassageContainer');
+      el.classList.remove(...classes);
+      el.classList.add(classes[fsSizeIndex]);
+    }
+
+    // =========================================================================
+    // 8. 單句跟讀模式切換
+    // =========================================================================
+    function activateSingleSentenceEval(sIdx) {
+      const sObj = flatSentences[sIdx];
+      if (!sObj) return;
+      evalTargetMode = 'sentence';
+      evalTargetSentenceText = sObj.text;
+
+      document.getElementById('evalScopeBadge').textContent = `目前模式：單句跟讀（第 ${sIdx + 1} 句）`;
+      document.getElementById('resetToFullEvalBtn').classList.remove('hidden');
+      document.getElementById('singleSentenceTargetBox').classList.remove('hidden');
+      document.getElementById('singleSentenceTargetText').textContent = sObj.text;
+
+      document.getElementById('recorderSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast(`已切換為第 ${sIdx + 1} 句局部跟讀測驗`);
+    }
+
+    function setFullArticleEvalMode() {
+      evalTargetMode = 'full';
+      evalTargetSentenceText = '';
+      document.getElementById('evalScopeBadge').textContent = '目前模式：整篇朗讀評測';
+      document.getElementById('resetToFullEvalBtn').classList.add('hidden');
+      document.getElementById('singleSentenceTargetBox').classList.add('hidden');
+      showToast('已切回整篇朗讀評測模式');
+    }
+
+    function speakCurrentTargetSentence() {
+      if (evalTargetSentenceText) speakText(evalTargetSentenceText);
+    }
+
+    // =========================================================================
+    // 9. 雙軌開口朗讀（SpeechRecognition + MediaRecorder + AudioContext 波形）
+    // =========================================================================
+    function initIdleWaveform() {
+      const canvas = document.getElementById('audioWaveformCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.offsetWidth || 400;
+      canvas.height = 32;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#CBD5E1';
+      const barCount = 36;
+      const gap = canvas.width / barCount;
+      for (let i = 0; i < barCount; i++) {
+        ctx.fillRect(i * gap + 2, 14, Math.max(2, gap - 4), 4);
+      }
+    }
+
+    function startLiveWaveform(stream) {
+      try {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioContext.createMediaStreamSource(stream);
+        analyserNode = audioContext.createAnalyser();
+        analyserNode.fftSize = 128;
+        source.connect(analyserNode);
+
+        const canvas = document.getElementById('audioWaveformCanvas');
+        const ctx = canvas.getContext('2d');
+        const bufferLength = analyserNode.frequencyBinCount;
+        const dataArray = new Uint8Array(bufferLength);
+
+        function draw() {
+          if (!isRecording) return;
+          waveformAnimId = requestAnimationFrame(draw);
+          analyserNode.getByteFrequencyData(dataArray);
+
+          canvas.width = canvas.offsetWidth || 400;
+          canvas.height = 32;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          const barCount = 36;
+          const step = Math.floor(bufferLength / barCount);
+          const barWidth = (canvas.width / barCount) - 3;
+
+          for (let i = 0; i < barCount; i++) {
+            const val = dataArray[i * step] || 0;
+            const barHeight = Math.max(4, (val / 255) * 28);
+            const y = (32 - barHeight) / 2;
+            ctx.fillStyle = val > 140 ? '#E11D48' : '#6C5CE7';
+            ctx.beginPath();
+            ctx.roundRect(i * (barWidth + 3), y, Math.max(2, barWidth), barHeight, 2);
+            ctx.fill();
+          }
+        }
+        draw();
+      } catch (e) {
+        console.warn('波形視覺化初始化失敗:', e);
+      }
+    }
+
+    function stopLiveWaveform() {
+      if (waveformAnimId) cancelAnimationFrame(waveformAnimId);
+      if (audioContext && audioContext.state !== 'closed') {
+        audioContext.close().catch(() => {});
+      }
+      initIdleWaveform();
+    }
+
+    async function toggleRecording() {
+      if (isRecording) {
+        stopRecordingAndEvaluate();
+      } else {
+        await startRecordingSession();
+      }
+    }
+
+    async function startRecordingSession() {
+      stopSpeechQueue();
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('此瀏覽器不支援即時語音辨識，請使用 Chrome / Edge 或右側模擬測試框');
+        document.getElementById('simulatorBox').classList.remove('hidden');
+        return;
+      }
+
+      // 啟動麥克風實體錄音與即時波形
+      recordedChunks = [];
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        startLiveWaveform(stream);
+
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) recordedChunks.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+          const url = URL.createObjectURL(blob);
+          const audioEl = document.getElementById('playbackAudio');
+          audioEl.src = url;
+
+          const dlLink = document.getElementById('downloadAudioLink');
+          dlLink.href = url;
+          dlLink.classList.remove('hidden');
+          document.getElementById('playbackHint').textContent = '錄音已完成！點擊上方播放鍵即可回聽發音。';
+          stream.getTracks().forEach(t => t.stop());
+        };
+        mediaRecorder.start();
+      } catch (err) {
+        console.warn('MediaRecorder 未啟動:', err);
+      }
+
+      // 啟動語音辨識
+      accumulatedTranscript = '';
+      speechRec = new SpeechRecognition();
+      speechRec.lang = 'en-US';
+      speechRec.continuous = true;
+      speechRec.interimResults = true;
+
+      speechRec.onstart = () => {
+        isRecording = true;
+        updateRecordingButtons(true);
+        startTimer();
+      };
+
+      speechRec.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const text = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            accumulatedTranscript += text + ' ';
+          } else {
+            interim += text;
+          }
+        }
+        const combined = (accumulatedTranscript + interim).trim();
+        const subEl = document.getElementById('liveSubtitleText');
+        subEl.textContent = combined || '正在聆聽您的英文發音...';
+        subEl.classList.remove('italic');
+        const wordCnt = combined ? combined.split(/\s+/).length : 0;
+        document.getElementById('liveWordCount').textContent = `${wordCnt} words`;
+      };
+
+      speechRec.onerror = (e) => {
+        if (e.error === 'not-allowed') {
+          showToast('請允許瀏覽器使用麥克風權限！');
+          stopRecordingAndEvaluate();
+        }
+      };
+
+      speechRec.onend = () => {
+        if (isRecording) {
+          try { speechRec.start(); } catch (e) {}
+        }
+      };
+
+      try {
+        speechRec.start();
+      } catch (e) {
+        showToast('語音辨識啟動失敗，請確認麥克風連線');
+      }
+    }
+
+    function stopRecordingAndEvaluate() {
+      isRecording = false;
+      stopTimer();
+      stopLiveWaveform();
+      updateRecordingButtons(false);
+
+      if (speechRec) {
+        speechRec.onend = null;
+        speechRec.stop();
+      }
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+
+      const spoken = document.getElementById('liveSubtitleText').textContent.trim();
+      if (!spoken || spoken === '尚未開始錄音...' || spoken === '正在聆聽您的英文發音...') {
+        showToast('未偵測到有效語音，請靠近麥克風再試一次！');
+        return;
+      }
+
+      evaluateSpeech(spoken);
+    }
+
+    function updateRecordingButtons(recording) {
+      const btn = document.getElementById('recordToggleBtn');
+      const label = document.getElementById('recordBtnLabel');
+      const headline = document.getElementById('recordHeadline');
+      const timerBadge = document.getElementById('recordTimerBadge');
+
+      if (recording) {
+        btn.className = 'shrink-0 w-24 h-24 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-lg flex flex-col items-center justify-center transition transform active:scale-95 focus:outline-none mic-recording';
+        label.textContent = '結束並評分';
+        headline.textContent = '錄音中... 請大聲清晰地朗讀';
+        headline.classList.replace('text-coolbrand-700', 'text-rose-600');
+        timerBadge.classList.remove('hidden');
+      } else {
+        btn.className = 'shrink-0 w-24 h-24 rounded-full bg-coolbrand-600 hover:bg-coolbrand-700 text-white shadow-lg flex flex-col items-center justify-center transition transform active:scale-95 focus:outline-none';
+        label.textContent = '重新朗讀';
+        headline.textContent = '準備好後，按下麥克風開始朗讀';
+        headline.classList.replace('text-rose-600', 'text-coolbrand-700');
+        timerBadge.classList.add('hidden');
+      }
+    }
+
+    function startTimer() {
+      elapsedSec = 0;
+      document.getElementById('recordTimerBadge').textContent = '● 00:00';
+      timerInterval = setInterval(() => {
+        elapsedSec++;
+        const m = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+        const s = String(elapsedSec % 60).padStart(2, '0');
+        document.getElementById('recordTimerBadge').textContent = `● ${m}:${s}`;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+    }
+
+    function toggleSimulatorBox() {
+      document.getElementById('simulatorBox').classList.toggle('hidden');
+    }
+
+    function runSimulatedEval() {
+      const txt = document.getElementById('simulatorInput').value.trim();
+      if (!txt) {
+        showToast('請先在測試框輸入英文句子！');
+        return;
+      }
+      evaluateSpeech(txt);
+    }
+
+    // =========================================================================
+    // 10. 智慧 LCS 單字對齊與藍紅字比對演算法
+    // =========================================================================
+    function normalizeForAlignment(text) {
+      return text.toLowerCase()
+        .replace(/26-year-old/g, '26 year old')
+        .replace(/twenty-six/g, '26')
+        .replace(/twenty six/g, '26')
+        .replace(/one-year/g, 'one year')
+        .replace(/1-year/g, 'one year')
+        .replace(/a\.m\./g, 'am')
+        .replace(/p\.m\./g, 'pm')
+        .replace(/bali's/g, 'balis')
+        .replace(/[“”"().,!?;:]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
+    }
+
+    function cleanWordToken(raw) {
+      return raw.toLowerCase()
+        .replace(/bali's/g, 'balis')
+        .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
+    }
+
+    function areTokensEquivalent(tWord, sWord) {
+      if (tWord === sWord) return true;
+      const equivalences = {
+        '1': ['one'],
+        'one': ['1'],
+        '6': ['six'],
+        'six': ['6'],
+        '26': ['twentysix'],
+        'nyepi': ['nepi', 'yepi', 'nappy', 'nyepi'],
+        'balinese': ['balanese', 'balinese']
+      };
+      if (equivalences[tWord] && equivalences[tWord].includes(sWord)) return true;
+      return false;
+    }
+
+    function computeLcsAlignment(targetTokens, spokenTokens) {
+      const n = targetTokens.length;
+      const m = spokenTokens.length;
+      const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          if (areTokensEquivalent(targetTokens[i], spokenTokens[j])) {
+            dp[i][j] = 1 + dp[i + 1][j + 1];
+          } else {
+            dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+      }
+
+      const matched = new Array(n).fill(false);
+      let i = 0, j = 0;
+      while (i < n && j < m) {
+        if (areTokensEquivalent(targetTokens[i], spokenTokens[j])) {
+          matched[i] = true;
+          i++;
+          j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          i++;
+        } else {
+          j++;
+        }
+      }
+      return matched;
+    }
+
+    function evaluateSpeech(spokenText) {
+      const referencePassage = evalTargetMode === 'sentence'
+        ? evalTargetSentenceText
+        : passageData.paragraphs.map(p => p.en).join(' ');
+
+      const spokenTokens = normalizeForAlignment(spokenText);
+
+      // 拆解連字號複合字以便逐字標色
+      const expandedRef = referencePassage
+        .replace(/26-year-old/g, '26 - year - old')
+        .replace(/one-year/g, 'one - year');
+
+      const displayWords = expandedRef.split(/\s+/).filter(w => w.length > 0 && w !== '-');
+      const cleanTargets = displayWords.map(w => cleanWordToken(w));
+
+      const matchedFlags = computeLcsAlignment(cleanTargets, spokenTokens);
+
+      comparisonRecords = [];
+      const errorSet = new Set();
+      let correctCount = 0;
+
+      const outputBox = document.getElementById('comparisonOutputBox');
+      outputBox.innerHTML = '';
+
+      displayWords.forEach((rawWord, idx) => {
+        const cleanW = cleanTargets[idx];
+        const isCorrect = matchedFlags[idx];
+        if (isCorrect) {
+          correctCount++;
+        } else if (cleanW.length > 0) {
+          errorSet.add(cleanW);
+        }
+
+        comparisonRecords.push({ raw: rawWord, clean: cleanW, matched: isCorrect });
+
+        const span = document.createElement('span');
+        span.textContent = rawWord + ' ';
+
+        if (isCorrect) {
+          span.className = 'text-blue-600 dark:text-blue-400 font-bold hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded px-0.5 cursor-pointer transition';
+          span.title = `發音正確（點擊可試聽 ${cleanW}）`;
+          span.onclick = () => handleWordClick(span, cleanW);
+        } else {
+          span.className = 'text-red-600 dark:text-red-400 font-extrabold underline decoration-red-400 dark:decoration-red-500 decoration-2 underline-offset-4 bg-red-50/90 dark:bg-red-950/50 hover:bg-red-100 rounded px-1 cursor-pointer transition';
+          span.title = `發音錯誤或漏讀（點擊生成「${cleanW}」的新句子特訓）`;
+          span.onclick = () => openRemediationForWord(cleanW);
+        }
+
+        outputBox.appendChild(span);
+      });
+
+      const totalCount = displayWords.length;
+      const similarity = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+      currentErrorWordList = Array.from(errorSet);
+
+      document.getElementById('metricSimilarity').textContent = `${similarity}%`;
+      document.getElementById('metricCorrect').textContent = correctCount;
+      document.getElementById('metricTotal').textContent = totalCount;
+      document.getElementById('errorWordCountBadge').textContent = currentErrorWordList.length;
+      document.getElementById('recognizedTranscriptBox').textContent = spokenText;
+
+      const resSec = document.getElementById('evaluationResultSection');
+      resSec.classList.remove('hidden');
+      document.getElementById('remediationPanel').classList.add('hidden');
+
+      resSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`評測完成！相似比率 ${similarity}%（正確 ${correctCount}/${totalCount} 字）`);
+    }
+
+    // =========================================================================
+    // 11. 錯誤單字個別強化練習（2 組新例句 + 跟讀過關紅字轉藍）
+    // =========================================================================
+    function startErrorPracticeFlow() {
+      if (currentErrorWordList.length === 0) {
+        showToast('太優秀了！本次朗讀全數正確，沒有紅色錯誤單字！');
+        return;
+      }
+      openRemediationForWord(currentErrorWordList[0]);
+    }
+
+    function openRemediationForWord(word) {
+      const clean = cleanWordToken(word);
+      currentPracticeWord = clean;
+
+      // 更新下拉選單
+      const selectEl = document.getElementById('errorWordSelect');
+      selectEl.innerHTML = '';
+      const options = currentErrorWordList.includes(clean) ? currentErrorWordList : [clean, ...currentErrorWordList];
+      options.forEach(w => {
+        const opt = document.createElement('option');
+        opt.value = w;
+        opt.textContent = w;
+        if (w === clean) opt.selected = true;
+        selectEl.appendChild(opt);
+      });
+
+      document.getElementById('activeErrorWordTitle').textContent = clean;
+
+      // 取得 2 組新例句（詞庫優先，不足則智慧生成通用實用例句）
+      let pairs = REMEDIATION_SENTENCE_BANK[clean];
+      if (!pairs || pairs.length < 2) {
+        pairs = [
+          {
+            en: `Please pronounce the word "${clean}" clearly when reading this sentence.`,
+            zh: `朗讀這個句子時，請清楚地唸出「${clean}」這個單字。`
+          },
+          {
+            en: `The teacher asked us to practice using "${clean}" in our daily conversation.`,
+            zh: `老師請我們在日常對話中練習使用「${clean}」這個單字。`
+          }
+        ];
+      }
+
+      currentPracticeSentences = pairs;
+      selectedPracticeSentenceIdx = 0;
+      renderGeneratedSentenceCards();
+
+      const panel = document.getElementById('remediationPanel');
+      panel.classList.remove('hidden');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderGeneratedSentenceCards() {
+      const grid = document.getElementById('generatedSentencesGrid');
+      grid.innerHTML = '';
+
+      currentPracticeSentences.forEach((item, idx) => {
+        const isSelected = idx === selectedPracticeSentenceIdx;
+        const regex = new RegExp(`\\b(${currentPracticeWord})\\b`, 'gi');
+        const highlightedEn = item.en.replace(regex, '<span class="text-red-600 dark:text-red-400 bg-rose-100/80 dark:bg-rose-950 px-1.5 py-0.5 rounded underline font-black">$1</span>');
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-4 border-2 transition cursor-pointer space-y-2 ${
+          isSelected
+            ? 'bg-white dark:bg-slate-900 border-coolbrand-600 shadow-sm'
+            : 'bg-white/70 dark:bg-slate-900/60 border-stone-200 dark:border-slate-700 hover:border-coolbrand-300'
+        }`;
+        card.onclick = () => selectPracticeSentenceCard(idx);
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+              isSelected ? 'bg-coolbrand-600 text-white' : 'bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+            }">新例句 ${idx + 1}</span>
+            <button type="button" onclick="event.stopPropagation(); speakText(\`${item.en.replace(/`/g, '\\`')}\`)" class="px-2.5 py-1 rounded-lg bg-coolbrand-50 dark:bg-slate-800 text-coolbrand-700 dark:text-coolbrand-300 text-xs font-bold hover:bg-coolbrand-100 flex items-center gap-1">
+              <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+              示範朗讀
+            </button>
+          </div>
+          <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 leading-relaxed">${highlightedEn}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">${item.zh}</p>
+        `;
+        grid.appendChild(card);
+      });
+
+      document.getElementById('selectedSentenceNum').textContent = selectedPracticeSentenceIdx + 1;
+      document.getElementById('activePracticeSentenceEn').textContent = currentPracticeSentences[selectedPracticeSentenceIdx].en;
+      document.getElementById('remediationFeedbackText').textContent = '按下左側麥克風唸出上方例句，通過辨識後上方文章中的紅字將立即轉為藍色！';
+      document.getElementById('remediationFeedbackText').className = 'text-xs text-slate-500 dark:text-slate-400';
+      lucide.createIcons();
+    }
+
+    function selectPracticeSentenceCard(idx) {
+      selectedPracticeSentenceIdx = idx;
+      renderGeneratedSentenceCards();
+    }
+
+    function recordRemediationSentence() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('此瀏覽器不支援語音辨識功能');
+        return;
+      }
+
+      const rec = new SpeechRecognition();
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+
+      const btn = document.getElementById('remediationMicBtn');
+      const feedback = document.getElementById('remediationFeedbackText');
+
+      rec.onstart = () => {
+        btn.classList.replace('bg-coolbrand-600', 'bg-rose-600');
+        btn.classList.add('mic-recording');
+        feedback.textContent = '正在聆聽您的新句子朗讀...';
+      };
+
+      rec.onresult = (event) => {
+        const spoken = event.results[0][0].transcript;
+        const spokenTokens = normalizeForAlignment(spoken);
+        const isPassed = spokenTokens.some(t => areTokensEquivalent(currentPracticeWord, t));
+
+        if (isPassed) {
+          feedback.innerHTML = `<span class="text-blue-600 dark:text-blue-400 font-extrabold">🎉 太棒了！成功唸對「${currentPracticeWord}」（辨識：${escapeHtml(spoken)}），上方文章紅字已翻轉為藍色！</span>`;
+          turnRedWordToBlue(currentPracticeWord);
+          showToast(`恭喜通過！「${currentPracticeWord}」已修正為藍色！`);
+        } else {
+          feedback.innerHTML = `<span class="text-red-600 dark:text-red-400 font-bold">系統聽到：「${escapeHtml(spoken)}」，未偵測到清楚的「${currentPracticeWord}」，請再試一次！</span>`;
+        }
+      };
+
+      rec.onerror = () => {
+        feedback.textContent = '未收到語音訊號，請再按一次麥克風重試。';
+      };
+
+      rec.onend = () => {
+        btn.classList.replace('bg-rose-600', 'bg-coolbrand-600');
+        btn.classList.remove('mic-recording');
+      };
+
+      rec.start();
+    }
+
+    function turnRedWordToBlue(word) {
+      const outputBox = document.getElementById('comparisonOutputBox');
+      const spans = outputBox.querySelectorAll('span');
+
+      spans.forEach((span, idx) => {
+        if (comparisonRecords[idx] && comparisonRecords[idx].clean === word && !comparisonRecords[idx].matched) {
+          comparisonRecords[idx].matched = true;
+          span.className = 'text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-950/50 rounded px-0.5 cursor-pointer transition';
+          span.title = `練習後已修正為正確！（點擊試聽 ${word}）`;
+          span.onclick = () => handleWordClick(span, word);
+        }
+      });
+
+      // 重新計算相似比率與剩餘錯字數
+      const total = comparisonRecords.length;
+      const correct = comparisonRecords.filter(r => r.matched).length;
+      const similarity = total > 0 ? Math.round((correct / total) * 100) : 0;
+
+      currentErrorWordList = currentErrorWordList.filter(w => w !== word);
+      document.getElementById('metricSimilarity').textContent = `${similarity}%`;
+      document.getElementById('metricCorrect').textContent = correct;
+      document.getElementById('errorWordCountBadge').textContent = currentErrorWordList.length;
+    }
+
+    // =========================================================================
+    // 12. 複製成績回報與教師自訂文章 / 產生專屬分享連結
+    // =========================================================================
+    function copyGradeReport() {
+      const studentStr = (studentProfile.cls || studentProfile.seat)
+        ? `${studentProfile.cls}班 ${studentProfile.seat}號 ${studentProfile.name}`.trim()
+        : '未登入學生';
+      const sim = document.getElementById('metricSimilarity').textContent;
+      const correct = document.getElementById('metricCorrect').textContent;
+      const total = document.getElementById('metricTotal').textContent;
+      const modeLabel = evalTargetMode === 'sentence' ? '（單句跟讀模式）' : '（整篇朗讀模式）';
+      const weakWords = currentErrorWordList.length > 0 ? currentErrorWordList.join(', ') : '無（全數正確！）';
+
+      const report = [
+        `【篇章口說評測系統 Pro 成績回報】`,
+        `學生資訊：${studentStr}`,
+        `文章標題：${passageData.title} ${modeLabel}`,
+        `相似比率：${sim}`,
+        `正確/總字數：${correct} / ${total} 字`,
+        `需加強單字：${weakWords}`
+      ].join('\n');
+
+      const buffer = document.getElementById('clipboardBuffer');
+      buffer.value = report;
+      buffer.classList.remove('sr-only');
+      buffer.select();
+      try {
+        document.execCommand('copy');
+        showToast('成績報告已複製到剪貼簿！可直接貼到 Classroom 或 LINE');
+      } catch (e) {
+        showToast('複製失敗，請手動截圖成績畫面');
+      }
+      buffer.classList.add('sr-only');
+    }
+
+    function openTeacherModal() {
+      document.getElementById('teacherTitleInput').value = passageData.title;
+      document.getElementById('teacherEnInput').value = passageData.paragraphs.map(p => p.en).join('\n\n');
+      document.getElementById('teacherZhInput').value = passageData.paragraphs.map(p => p.zh).join('\n\n');
+      openModal('teacherArticleModal');
+    }
+
+    function parseTeacherInputs() {
+      const title = document.getElementById('teacherTitleInput').value.trim() || 'Custom Reading Passage';
+      const enBlocks = document.getElementById('teacherEnInput').value.trim().split(/\n\s*\n/).filter(Boolean);
+      const zhBlocks = document.getElementById('teacherZhInput').value.trim().split(/\n\s*\n/);
+
+      if (enBlocks.length === 0) {
+        showToast('請至少輸入一段英文文章！');
+        return null;
+      }
+
+      return {
+        title,
+        paragraphs: enBlocks.map((en, idx) => ({
+          en: en.trim(),
+          zh: (zhBlocks[idx] || '').trim()
+        }))
+      };
+    }
+
+    function applyTeacherArticleLocal() {
+      const newData = parseTeacherInputs();
+      if (!newData) return;
+      stopSpeechQueue();
+      passageData = newData;
+      setFullArticleEvalMode();
+      renderPassageView();
+      document.getElementById('evaluationResultSection').classList.add('hidden');
+      closeModal('teacherArticleModal');
+      showToast('已套用新文章至目前頁面！');
+    }
+
+    function generateAndCopyShareUrl() {
+      const newData = parseTeacherInputs();
+      if (!newData) return;
+
+      try {
+        const jsonStr = JSON.stringify(newData);
+        const base64 = btoa(unescape(encodeURIComponent(jsonStr)));
+        const baseUrl = window.location.origin + window.location.pathname;
+        const shareUrl = `${baseUrl}?data=${encodeURIComponent(base64)}`;
+
+        const buffer = document.getElementById('clipboardBuffer');
+        buffer.value = shareUrl;
+        buffer.classList.remove('sr-only');
+        buffer.select();
+        document.execCommand('copy');
+        buffer.classList.add('sr-only');
+
+        // 同步套用到當前頁面
+        passageData = newData;
+        setFullArticleEvalMode();
+        renderPassageView();
+        closeModal('teacherArticleModal');
+        showToast('專屬學生作業網址已複製！貼給學生即可直接開啟此文章');
+      } catch (e) {
+        showToast('產生分享連結失敗，請確認文章長度');
+      }
+    }
+
+    function restoreDefaultPassage() {
+      stopSpeechQueue();
+      passageData = JSON.parse(JSON.stringify(DEFAULT_PASSAGE));
+      setFullArticleEvalMode();
+      renderPassageView();
+      document.getElementById('evaluationResultSection').classList.add('hidden');
+      closeModal('teacherArticleModal');
+      showToast('已還原為預設「Bali\'s Day of Silence (Nyepi)」文章');
+    }
+
+    // =========================================================================
+    // 13. 通用 Modal 與 Toast 工具函式
+    // =========================================================================
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('translate-y-24', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('translate-y-24', 'opacity-0');
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
